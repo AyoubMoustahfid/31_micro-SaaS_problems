@@ -111,6 +111,71 @@ class ChallengeUploadDeletionServiceTest {
     }
 
     @Test
+    void deletesChallenge02DependentRowsBeforeReferencedRows() throws Exception {
+        List<UploadedFile> files = List.of(
+            uploadedFile("MS_02", "vendors.csv", "vendor"),
+            uploadedFile("MS_02", "contracts.csv", "contract"),
+            uploadedFile("MS_02", "orders.csv", "purchase_order"),
+            uploadedFile("MS_02", "quotations.csv", "quotation"),
+            uploadedFile("MS_02", "approvals.csv", "approval"),
+            uploadedFile(
+                "MS_02",
+                "policies.csv",
+                "procurement_policies"
+            ),
+            uploadedFile(
+                "MS_02",
+                "exceptions.csv",
+                "policy_exceptions"
+            )
+        );
+        when(fileRepository.findByChallengeId("MS_02")).thenReturn(files);
+        when(batchRepository.findByChallengeId("MS_02")).thenReturn(List.of());
+
+        TransactionSynchronizationManager.initSynchronization();
+        ChallengeUploadDeletionService service =
+            new ChallengeUploadDeletionService(
+                batchRepository,
+                fileRepository,
+                jdbcTemplate,
+                new FileStorageService(tempDirectory.toString()),
+                new DatasetRegistry()
+            );
+
+        service.deleteChallengeUploads("MS_02");
+
+        InOrder deletionOrder = inOrder(jdbcTemplate);
+        deletionOrder.verify(jdbcTemplate).update(
+            contains("challenge_02.policy_exceptions"),
+            any(java.util.UUID.class)
+        );
+        deletionOrder.verify(jdbcTemplate).update(
+            contains("challenge_02.quotations"),
+            any(java.util.UUID.class)
+        );
+        deletionOrder.verify(jdbcTemplate).update(
+            contains("challenge_02.approvals"),
+            any(java.util.UUID.class)
+        );
+        deletionOrder.verify(jdbcTemplate).update(
+            contains("challenge_02.purchase_orders"),
+            any(java.util.UUID.class)
+        );
+        deletionOrder.verify(jdbcTemplate).update(
+            contains("challenge_02.procurement_policies"),
+            any(java.util.UUID.class)
+        );
+        deletionOrder.verify(jdbcTemplate).update(
+            contains("challenge_02.contracts"),
+            any(java.util.UUID.class)
+        );
+        deletionOrder.verify(jdbcTemplate).update(
+            contains("challenge_02.vendors"),
+            any(java.util.UUID.class)
+        );
+    }
+
+    @Test
     void rejectsUnknownChallenge() throws Exception {
         ChallengeUploadDeletionService service =
             new ChallengeUploadDeletionService(
@@ -143,6 +208,26 @@ class ChallengeUploadDeletionServiceTest {
             "MS_01",
             path.getFileName().toString(),
             path.getFileName().toString(),
+            datasetName,
+            path.toString(),
+            10
+        );
+    }
+
+    private UploadedFile uploadedFile(
+        String challengeId,
+        String fileName,
+        String datasetName
+    ) {
+        Path path = tempDirectory
+            .resolve("clean")
+            .resolve(challengeId)
+            .resolve(fileName);
+        return new UploadedFile(
+            java.util.UUID.randomUUID(),
+            challengeId,
+            fileName,
+            fileName,
             datasetName,
             path.toString(),
             10

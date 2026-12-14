@@ -64,7 +64,11 @@ public class UploadJobWorker {
         return switch (datasetName) {
             case "vendor" -> 0;
             case "contract" -> 1;
-            default -> 2;
+            case "purchase_order" -> 2;
+            case "procurement_policies" -> 3;
+            case "quotation", "approval" -> 4;
+            case "policy_exceptions" -> 5;
+            default -> 6;
         };
     }
 

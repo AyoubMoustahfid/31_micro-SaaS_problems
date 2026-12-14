@@ -41,6 +41,10 @@ CREATE INDEX idx_uploaded_file_batch_dataset_state
         processing_status
     );
 
+
+-- =================================
+-- CHALLENGE 01 CONFIGURATION
+-- =================================
 CREATE TABLE challenge_01.vendors (
     vendor_id VARCHAR(100) PRIMARY KEY,
     vendor_name VARCHAR(255) NOT NULL,
@@ -113,26 +117,211 @@ CREATE TABLE challenge_01.purchase_orders (
         UNIQUE (uploaded_file_id, row_number)
 );
 
-CREATE TABLE challenge_02.invoices (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    invoice_number VARCHAR(100) NOT NULL,
-    vendor_reference VARCHAR(100) NOT NULL,
-    invoice_data JSONB NOT NULL,
-    amount NUMERIC(18, 2) NOT NULL,
-    currency CHAR(3) NOT NULL,
+
+-- =================================
+-- CHALLENGE 02: CONFIGURATION
+-- =================================
+CREATE TABLE challenge_02.vendors (
+    vendor_id VARCHAR(100) PRIMARY KEY,
+    vendor_name VARCHAR(255) NOT NULL,
+    country VARCHAR(100),
+    vendor_category VARCHAR(100),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
     uploaded_file_id UUID NOT NULL
         REFERENCES platform.uploaded_files(id) ON DELETE CASCADE,
     row_number BIGINT NOT NULL,
-    CONSTRAINT uq_challenge_02_invoice_file_row
+    CONSTRAINT uq_challenge_02_vendor_file_row
         UNIQUE (uploaded_file_id, row_number)
 );
 
-CREATE TABLE challenge_02.duplicate_alerts (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    invoice_id BIGINT NOT NULL
-        REFERENCES challenge_02.invoices(id) ON DELETE CASCADE,
-    matched_invoice_id BIGINT NOT NULL
-        REFERENCES challenge_02.invoices(id) ON DELETE CASCADE,
-    similarity_score NUMERIC(6, 5),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+CREATE TABLE challenge_02.contracts (
+    contract_id VARCHAR(100) PRIMARY KEY,
+    vendor_id VARCHAR(100)
+        REFERENCES challenge_02.vendors(vendor_id) ON DELETE CASCADE,
+    contract_name VARCHAR(255),
+    contract_start_date DATE,
+    contract_end_date DATE,
+    contract_value NUMERIC(18, 2) NOT NULL,
+    currency CHAR(3) NOT NULL,
+    contract_status VARCHAR(50),
+    uploaded_file_id UUID NOT NULL
+        REFERENCES platform.uploaded_files(id) ON DELETE CASCADE,
+    row_number BIGINT NOT NULL,
+    CONSTRAINT uq_challenge_02_contract_file_row
+        UNIQUE (uploaded_file_id, row_number)
 );
+
+CREATE TABLE challenge_02.purchase_orders (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    order_id VARCHAR(100) NOT NULL UNIQUE,
+    vendor_id VARCHAR(100)
+        REFERENCES challenge_02.vendors(vendor_id) ON DELETE CASCADE,
+    contract_id VARCHAR(100)
+        REFERENCES challenge_02.contracts(contract_id) ON DELETE CASCADE,
+    requester_id VARCHAR(100),
+    department VARCHAR(255),
+    order_date DATE,
+    amount NUMERIC(18, 2),
+    currency CHAR(3) NOT NULL,
+    payment_status VARCHAR(30) NOT NULL,
+    order_status VARCHAR(30) NOT NULL,
+    uploaded_file_id UUID NOT NULL
+        REFERENCES platform.uploaded_files(id) ON DELETE CASCADE,
+    row_number BIGINT NOT NULL,
+    CONSTRAINT uq_challenge_02_purchase_order_file_row
+        UNIQUE (uploaded_file_id, row_number)
+);
+
+CREATE TABLE challenge_02.quotations (
+    quotation_id VARCHAR(100) PRIMARY KEY,
+    order_id VARCHAR(100) NOT NULL
+        REFERENCES challenge_02.purchase_orders(order_id) ON DELETE CASCADE,
+    vendor_id VARCHAR(100) NOT NULL
+        REFERENCES challenge_02.vendors(vendor_id),
+    quotation_date DATE NOT NULL,
+    quoted_amount NUMERIC(18, 2) NOT NULL,
+    currency CHAR(3) NOT NULL,
+    quotation_status VARCHAR(30) NOT NULL,
+    uploaded_file_id UUID NOT NULL
+        REFERENCES platform.uploaded_files(id) ON DELETE CASCADE,
+    row_number BIGINT NOT NULL,
+    CONSTRAINT ck_challenge_02_quotation_amount
+        CHECK (quoted_amount >= 0),
+    CONSTRAINT ck_challenge_02_quotation_status
+        CHECK (quotation_status IN ('Received', 'Selected', 'Rejected', 'Withdrawn'))
+);
+
+CREATE INDEX idx_challenge_02_quotations_order
+    ON challenge_02.quotations(order_id);
+CREATE INDEX idx_challenge_02_quotations_vendor
+    ON challenge_02.quotations(vendor_id);
+
+CREATE TABLE challenge_02.approvals (
+    approval_id VARCHAR(100) PRIMARY KEY,
+    order_id VARCHAR(100) NOT NULL
+        REFERENCES challenge_02.purchase_orders(order_id) ON DELETE CASCADE,
+    approver_id VARCHAR(100) NOT NULL,
+    approval_level INTEGER NOT NULL,
+    approval_status VARCHAR(30) NOT NULL,
+    assigned_at TIMESTAMPTZ NOT NULL,
+    decision_at TIMESTAMPTZ,
+    comments TEXT,
+    uploaded_file_id UUID NOT NULL
+        REFERENCES platform.uploaded_files(id) ON DELETE CASCADE,
+    row_number BIGINT NOT NULL,
+    CONSTRAINT ck_challenge_02_approval_level
+        CHECK (approval_level > 0),
+    CONSTRAINT ck_challenge_02_approval_status
+        CHECK (approval_status IN ('Pending', 'Approved', 'Rejected')),
+    CONSTRAINT ck_challenge_02_approval_decision_time
+        CHECK (decision_at IS NULL OR decision_at >= assigned_at),
+    CONSTRAINT ck_challenge_02_approval_decision_status
+        CHECK (
+            (approval_status = 'Pending' AND decision_at IS NULL)
+            OR (
+                approval_status IN ('Approved', 'Rejected')
+                AND decision_at IS NOT NULL
+            )
+        )
+);
+
+CREATE INDEX idx_challenge_02_approvals_order_level
+    ON challenge_02.approvals(order_id, approval_level);
+
+CREATE TABLE challenge_02.procurement_policies (
+    policy_id VARCHAR(100) NOT NULL,
+    policy_version VARCHAR(30) NOT NULL,
+    policy_name VARCHAR(255) NOT NULL,
+    policy_type VARCHAR(50) NOT NULL,
+    department VARCHAR(255) NOT NULL DEFAULT 'ALL',
+    min_amount NUMERIC(18, 2) NOT NULL DEFAULT 0,
+    max_amount NUMERIC(18, 2),
+    required_quotation_count INTEGER,
+    required_approval_level INTEGER,
+    effective_from DATE NOT NULL,
+    effective_to DATE,
+    severity VARCHAR(20) NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    uploaded_file_id UUID NOT NULL
+        REFERENCES platform.uploaded_files(id) ON DELETE CASCADE,
+    row_number BIGINT NOT NULL,
+    PRIMARY KEY (policy_id, policy_version),
+    CONSTRAINT ck_challenge_02_policy_type
+        CHECK (
+            policy_type IN (
+                'QUOTATION_REQUIRED',
+                'APPROVAL_REQUIRED',
+                'APPROVAL_BEFORE_ORDER',
+                'DEPARTMENT_SPENDING_LIMIT'
+            )
+        ),
+    CONSTRAINT ck_challenge_02_policy_amount_range
+        CHECK (min_amount >= 0 AND (max_amount IS NULL OR max_amount >= min_amount)),
+    CONSTRAINT ck_challenge_02_policy_quotation_count
+        CHECK (required_quotation_count IS NULL OR required_quotation_count >= 0),
+    CONSTRAINT ck_challenge_02_policy_approval_level
+        CHECK (required_approval_level IS NULL OR required_approval_level > 0),
+    CONSTRAINT ck_challenge_02_policy_required_value
+        CHECK (
+            (
+                policy_type = 'QUOTATION_REQUIRED'
+                AND required_quotation_count IS NOT NULL
+            )
+            OR (
+                policy_type IN ('APPROVAL_REQUIRED', 'APPROVAL_BEFORE_ORDER')
+                AND required_approval_level IS NOT NULL
+            )
+            OR (
+                policy_type = 'DEPARTMENT_SPENDING_LIMIT'
+                AND max_amount IS NOT NULL
+            )
+        ),
+    CONSTRAINT ck_challenge_02_policy_effective_period
+        CHECK (effective_to IS NULL OR effective_to >= effective_from),
+    CONSTRAINT ck_challenge_02_policy_severity
+        CHECK (severity IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL'))
+);
+
+CREATE INDEX idx_challenge_02_policies_lookup
+    ON challenge_02.procurement_policies(
+        policy_type,
+        department,
+        is_active,
+        effective_from,
+        effective_to
+    );
+
+CREATE TABLE challenge_02.policy_exceptions (
+    exception_id VARCHAR(100) PRIMARY KEY,
+    order_id VARCHAR(100) NOT NULL
+        REFERENCES challenge_02.purchase_orders(order_id) ON DELETE CASCADE,
+    policy_id VARCHAR(100) NOT NULL,
+    policy_version VARCHAR(30) NOT NULL,
+    requested_by VARCHAR(100) NOT NULL,
+    approved_by VARCHAR(100),
+    exception_reason TEXT NOT NULL,
+    requested_at TIMESTAMPTZ NOT NULL,
+    approved_at TIMESTAMPTZ,
+    exception_status VARCHAR(30) NOT NULL,
+    valid_until DATE,
+    uploaded_file_id UUID NOT NULL
+        REFERENCES platform.uploaded_files(id) ON DELETE CASCADE,
+    row_number BIGINT NOT NULL,
+    CONSTRAINT fk_challenge_02_exception_policy
+        FOREIGN KEY (policy_id, policy_version)
+        REFERENCES challenge_02.procurement_policies(policy_id, policy_version),
+    CONSTRAINT ck_challenge_02_exception_status
+        CHECK (exception_status IN ('Pending', 'Approved', 'Rejected', 'Expired')),
+    CONSTRAINT ck_challenge_02_exception_approval_time
+        CHECK (approved_at IS NULL OR approved_at >= requested_at),
+    CONSTRAINT ck_challenge_02_exception_approved_fields
+        CHECK (
+            exception_status <> 'Approved'
+            OR (approved_by IS NOT NULL AND approved_at IS NOT NULL)
+        )
+);
+
+CREATE INDEX idx_challenge_02_exceptions_order
+    ON challenge_02.policy_exceptions(order_id);
+CREATE INDEX idx_challenge_02_exceptions_policy
+    ON challenge_02.policy_exceptions(policy_id, policy_version);

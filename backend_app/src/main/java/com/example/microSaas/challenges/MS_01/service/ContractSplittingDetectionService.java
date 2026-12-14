@@ -15,9 +15,9 @@ import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
-import com.example.microSaas.challenges.MS_01.importer.ContractSplittingDetectionResponse;
-import com.example.microSaas.challenges.MS_01.importer.ContractSplittingDetectionResponse.AlertResponse;
-import com.example.microSaas.challenges.MS_01.importer.ContractSplittingDetectionResponse.OrdersResponse;
+import com.example.microSaas.challenges.MS_01.response.ContractSplittingDetectionResponse;
+import com.example.microSaas.challenges.MS_01.response.ContractSplittingDetectionResponse.AlertResponse;
+import com.example.microSaas.challenges.MS_01.response.ContractSplittingDetectionResponse.OrdersResponse;
 
 @Service
 public class ContractSplittingDetectionService {

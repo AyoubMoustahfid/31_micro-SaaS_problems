@@ -48,6 +48,14 @@ public class FileValidationService {
         );
     }
 
+    public void validateMetadata(
+        String originalName,
+        String challengeId,
+        String datasetName
+    ) {
+        validateMetadataFields(originalName, challengeId, datasetName);
+    }
+
     public void validateStaged(
         Path csvPath,
         String originalName,
@@ -67,7 +75,7 @@ public class FileValidationService {
         }
     }
 
-    private void validateMetadata(
+    private void validateMetadataFields(
         String originalName,
         String challengeId,
         String datasetName

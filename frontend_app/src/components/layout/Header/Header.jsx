@@ -9,6 +9,9 @@ const pageMeta = {
   '/challenge-01': {
     crumbs: ['Challenges', 'Challenge 01'],
   },
+  '/challenge-02': {
+    crumbs: ['Challenges', 'Challenge 02']
+  }
 };
 
 const Header = ({ onToggleSidebar }) => {

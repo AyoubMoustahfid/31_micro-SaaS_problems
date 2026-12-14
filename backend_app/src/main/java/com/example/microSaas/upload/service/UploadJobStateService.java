@@ -55,6 +55,15 @@ public class UploadJobStateService {
                           OR
                           (queued_file.dataset_name = 'purchase_order'
                            AND prerequisite.dataset_name IN ('vendor', 'contract'))
+                          OR
+                          (queued_file.dataset_name IN (
+                               'quotation', 'approval', 'policy_exceptions'
+                           )
+                           AND prerequisite.dataset_name = 'purchase_order')
+                          OR
+                          (queued_file.dataset_name = 'policy_exceptions'
+                           AND prerequisite.dataset_name =
+                               'procurement_policies')
                       )
                )
             """,

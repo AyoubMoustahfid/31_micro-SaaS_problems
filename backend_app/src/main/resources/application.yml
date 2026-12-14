@@ -28,9 +28,9 @@ spring:
     schemas: platform
     default-schema: platform
     create-schemas: true
+    sql-migration-prefix: B
     locations:
       - classpath:db/migration
-      - classpath:db/migration-history
 
 app:
   cors:

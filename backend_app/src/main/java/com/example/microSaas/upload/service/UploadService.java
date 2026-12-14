@@ -57,6 +57,7 @@ public class UploadService {
         List<String> datasetNames
     ) throws IOException {
         validateRequest(challengeId, files, datasetNames);
+        uploadQueueService.assertChallengeHasNoExistingData(challengeId);
 
         UUID batchId = UUID.randomUUID();
         List<Path> stagedFiles = new ArrayList<>(files.size());
@@ -82,8 +83,6 @@ public class UploadService {
                     );
                 }
 
-                scanBeforeQueueing(stagedFile, file.getOriginalFilename());
-
                 UUID fileId = UUID.randomUUID();
                 entities.add(new UploadedFile(
                     fileId,
@@ -97,6 +96,13 @@ public class UploadService {
                     ScanStatus.CLEAN
                 ));
             }
+
+            scanBeforeQueueing(
+                stagedFiles,
+                files.stream()
+                    .map(MultipartFile::getOriginalFilename)
+                    .toList()
+            );
 
             return uploadQueueService.enqueue(batchId, challengeId, entities);
         } catch (IOException | RuntimeException exception) {
@@ -156,16 +162,14 @@ public class UploadService {
     }
 
     private void scanBeforeQueueing(
-        Path stagedFile,
-        String originalName
+        List<Path> stagedFiles,
+        List<String> originalNames
     ) throws IOException {
-        Path scanCopy = storageService.createScanCopy(stagedFile);
-        AntivirusScanner.ScanResult scan;
-        try {
-            scan = antivirusScanner.scan(scanCopy);
-        } finally {
-            storageService.delete(scanCopy);
-        }
+        String originalName = originalNames.isEmpty()
+            ? "Uploaded file"
+            : String.join(", ", originalNames);
+        AntivirusScanner.ScanResult scan =
+            antivirusScanner.scan(stagedFiles);
         if (scan == AntivirusScanner.ScanResult.INFECTED) {
             throw new ApiException(
                 HttpStatus.BAD_REQUEST,

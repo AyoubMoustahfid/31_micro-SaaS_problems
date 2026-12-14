@@ -1,8 +1,8 @@
 package com.example.microSaas.upload.registry;
 
-import java.util.Map;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
@@ -53,10 +53,81 @@ public class DatasetRegistry {
                 )
             ),
             "MS_02", Map.of(
-                "invoice", dataset(
-                    "invoice", "challenge_02", "invoices",
-                    "invoice_number", "vendor_reference", "invoice_data",
-                    "amount", "currency"
+                "vendor", dataset(
+                    "vendor", "challenge_02", "vendors",
+                    "vendor_id", "vendor_name", "country", "vendor_category",
+                    "is_active"
+                ),
+                "contract", dataset(
+                    "contract", "challenge_02", "contracts",
+                    "contract_id", "vendor_id", "contract_name",
+                    "contract_start_date", "contract_end_date",
+                    "contract_value", "currency", "contract_status"
+                ),
+                "purchase_order", dataset(
+                    "purchase_order", "challenge_02", "purchase_orders",
+                    "order_id", "vendor_id", "contract_id", "requester_id",
+                    "department", "order_date", "amount", "currency",
+                    "payment_status", "order_status"
+                ),
+                "quotation", dataset(
+                    "quotation",
+                    "challenge_02",
+                    "quotations",
+                    "quotation_id",
+                    "order_id",
+                    "vendor_id",
+                    "quotation_date",
+                    "quoted_amount",
+                    "currency",
+                    "quotation_status"
+                ),
+                "approval", dataset(
+                    "approval",
+                    "challenge_02",
+                    "approvals",
+                    "approval_id",
+                    "order_id",
+                    "approver_id",
+                    "approval_level",
+                    "approval_status",
+                    "assigned_at",
+                    "decision_at",
+                    "comments"
+                ),
+                "procurement_policies", dataset(
+                    "procurement_policies",
+                    "challenge_02",
+                    "procurement_policies",
+                    "policy_id",
+                    "policy_version",
+                    "policy_name",
+                    "policy_type",
+                    "department",
+                    "min_amount",
+                    "max_amount",
+                    "required_quotation_count",
+                    "required_approval_level",
+                    "effective_from",
+                    "effective_to",
+                    "severity",
+                    "is_active"
+                ),
+                "policy_exceptions", dataset(
+                    "policy_exceptions",
+                    "challenge_02",
+                    "policy_exceptions",
+                    "exception_id",
+                    "order_id",
+                    "policy_id",
+                    "policy_version",
+                    "requested_by",
+                    "approved_by",
+                    "exception_reason",
+                    "requested_at",
+                    "approved_at",
+                    "exception_status",
+                    "valid_until"
                 )
             )
         );

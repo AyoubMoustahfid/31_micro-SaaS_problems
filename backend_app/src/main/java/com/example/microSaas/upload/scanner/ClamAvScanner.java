@@ -5,6 +5,8 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -36,6 +38,14 @@ public class ClamAvScanner implements AntivirusScanner {
 
     @Override
     public ScanResult scan(Path file) {
+        return scan(List.of(file));
+    }
+
+    @Override
+    public ScanResult scan(List<Path> files) {
+        if (files == null || files.isEmpty()) {
+            return ScanResult.ERROR;
+        }
 
         Process process = null;
         Thread outputReader = null;
@@ -45,11 +55,20 @@ public class ClamAvScanner implements AntivirusScanner {
         try {
             var command = new ArrayList<String>();
             command.add(executable);
+            String executableName = Path.of(executable)
+                .getFileName()
+                .toString()
+                .toLowerCase(Locale.ROOT);
+            boolean persistentDaemon = executableName.contains("clamdscan");
             command.add("--no-summary");
-            if (!databaseDirectory.isBlank()) {
+            if (persistentDaemon) {
+                command.add("--fdpass");
+            } else if (!databaseDirectory.isBlank()) {
                 command.add("--database=" + databaseDirectory);
             }
-            command.add(file.toAbsolutePath().toString());
+            for (Path file : files) {
+                command.add(file.toAbsolutePath().toString());
+            }
             process = new ProcessBuilder(command)
                     .redirectErrorStream(true)
                     .start();
@@ -70,7 +89,7 @@ public class ClamAvScanner implements AntivirusScanner {
                 logger.warn(
                     "ClamAV scan timed out after {} seconds for {}. Output: {}",
                     timeoutSeconds,
-                    file,
+                    files,
                     output.get()
                 );
                 return ScanResult.ERROR;
@@ -81,7 +100,7 @@ public class ClamAvScanner implements AntivirusScanner {
             if (readFailure != null) {
                 logger.error(
                     "Could not read ClamAV output for {}",
-                    file,
+                    files,
                     readFailure
                 );
                 return ScanResult.ERROR;
@@ -94,7 +113,7 @@ public class ClamAvScanner implements AntivirusScanner {
                     logger.error(
                         "ClamAV returned exit code {} for {}. Output: {}",
                         process.exitValue(),
-                        file,
+                        files,
                         output.get()
                     );
                     yield ScanResult.ERROR;

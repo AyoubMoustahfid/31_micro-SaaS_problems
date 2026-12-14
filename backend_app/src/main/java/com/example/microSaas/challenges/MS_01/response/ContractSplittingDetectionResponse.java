@@ -1,4 +1,4 @@
-package com.example.microSaas.challenges.MS_01.importer;
+package com.example.microSaas.challenges.MS_01.response;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

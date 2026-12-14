@@ -10,6 +10,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
@@ -69,6 +71,38 @@ public class GlobalExceptionHandler {
                 "error", "BAD_REQUEST",
                 "message", "Request parameter '" + exception.getName()
                     + "' has an invalid value"
+            )
+        );
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<?> handleInvalidRequestBody(
+        MethodArgumentNotValidException exception
+    ) {
+        String message = exception.getBindingResult().getFieldErrors()
+            .stream()
+            .findFirst()
+            .map(error -> "Request field '" + error.getField()
+                + "' " + error.getDefaultMessage())
+            .orElse("Request body contains invalid values");
+        return ResponseEntity.badRequest().body(
+            Map.of(
+                "timestamp", Instant.now(),
+                "status", HttpStatus.BAD_REQUEST.value(),
+                "error", "BAD_REQUEST",
+                "message", message
+            )
+        );
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<?> handleUnreadableRequestBody() {
+        return ResponseEntity.badRequest().body(
+            Map.of(
+                "timestamp", Instant.now(),
+                "status", HttpStatus.BAD_REQUEST.value(),
+                "error", "BAD_REQUEST",
+                "message", "Request body is malformed or contains invalid values"
             )
         );
     }

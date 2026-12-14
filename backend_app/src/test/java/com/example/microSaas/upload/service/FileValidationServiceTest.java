@@ -103,6 +103,62 @@ class FileValidationServiceTest {
     }
 
     @Test
+    void acceptsChallenge02ContractDataset() throws IOException {
+        Path file = csv(
+            "contract_id,vendor_id,contract_name,contract_start_date,"
+                + "contract_end_date,contract_value,currency,contract_status\n"
+                + "CTR-001,V001,Alex,2026-01-01,2026-12-31,12500.00,EUR,Active\n"
+        );
+
+        assertDoesNotThrow(() ->
+            validationService.validateStaged(
+                file,
+                "contracts.csv",
+                "MS_02",
+                "contract"
+            )
+        );
+    }
+
+    @Test
+    void acceptsChallenge02ApprovalDatasetWithApproverId() throws IOException {
+        Path file = csv(
+            "approval_id,order_id,approver_id,approval_level,"
+                + "approval_status,assigned_at,decision_at,comments\n"
+                + "AP-001,PO-001,EMP-001,1,Pending,2026-07-17T14:20:42,,"
+                + "Waiting\n"
+        );
+
+        assertDoesNotThrow(() ->
+            validationService.validateStaged(
+                file,
+                "approvals.csv",
+                "MS_02",
+                "approval"
+            )
+        );
+    }
+
+    @Test
+    void acceptsChallenge02PurchaseOrderDataset() throws IOException {
+        Path file = csv(
+            "order_id,vendor_id,contract_id,requester_id,department,"
+                + "order_date,amount,currency,payment_status,order_status\n"
+                + "PO-001,V001,CTR-001,EMP-001,IT,2026-02-01,12500.00,"
+                + "EUR,Unpaid,Pending\n"
+        );
+
+        assertDoesNotThrow(() ->
+            validationService.validateStaged(
+                file,
+                "purchase_orders.csv",
+                "MS_02",
+                "purchase_order"
+            )
+        );
+    }
+
+    @Test
     void rejectsRowsWithDifferentNumberOfColumns() throws IOException {
         Path file = csv(
             "country,risk_tier,vendor_id,vendor_name,created_date,"

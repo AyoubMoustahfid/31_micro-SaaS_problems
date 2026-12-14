@@ -37,40 +37,6 @@ public class FileStorageService {
         );
     }
 
-    public Path createScanCopy(Path sourceFile) throws IOException {
-        Path processing = root.resolve("processing").normalize();
-        if (!processing.startsWith(root)) {
-            throw new SecurityException("Invalid processing path");
-        }
-        Files.createDirectories(processing);
-        Path scanCopy = Files.createTempFile(
-            processing,
-            "scan-",
-            ".tmp"
-        );
-        try {
-            Files.copy(
-                sourceFile,
-                scanCopy,
-                StandardCopyOption.REPLACE_EXISTING
-            );
-            if (!Files.isRegularFile(scanCopy)
-                || Files.size(scanCopy) != Files.size(sourceFile)) {
-                throw new IOException(
-                    "Could not create a complete antivirus scan copy"
-                );
-            }
-            return scanCopy;
-        } catch (IOException | RuntimeException exception) {
-            try {
-                Files.deleteIfExists(scanCopy);
-            } catch (IOException cleanupFailure) {
-                exception.addSuppressed(cleanupFailure);
-            }
-            throw exception;
-        }
-    }
-
     public Path storeCleanFile(
         Path temporaryFile,
         String challengeId,

@@ -1,12 +1,14 @@
 package com.example.microSaas.upload.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -53,7 +55,7 @@ class UploadServiceTest {
         );
         MockMultipartFile file = vendorCsv();
         UUID batchId = UUID.randomUUID();
-        when(antivirusScanner.scan(any(Path.class)))
+        when(antivirusScanner.scan(anyList()))
             .thenReturn(AntivirusScanner.ScanResult.CLEAN);
         when(uploadQueueService.enqueue(
             any(UUID.class),
@@ -69,7 +71,7 @@ class UploadServiceTest {
 
         assertEquals(batchId, response.uploadId());
         InOrder order = inOrder(antivirusScanner, uploadQueueService);
-        order.verify(antivirusScanner).scan(any(Path.class));
+        order.verify(antivirusScanner).scan(anyList());
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<UploadedFile>> filesCaptor =
             ArgumentCaptor.forClass(List.class);
@@ -95,7 +97,7 @@ class UploadServiceTest {
             antivirusScanner,
             uploadQueueService
         );
-        when(antivirusScanner.scan(any(Path.class)))
+        when(antivirusScanner.scan(anyList()))
             .thenReturn(AntivirusScanner.ScanResult.INFECTED);
 
         ApiException exception = org.junit.jupiter.api.Assertions.assertThrows(
@@ -113,11 +115,48 @@ class UploadServiceTest {
             org.mockito.ArgumentMatchers.eq("MS_01"),
             anyList()
         );
-        try (var staging = Files.list(tempDirectory.resolve("staging"));
-             var processing = Files.list(tempDirectory.resolve("processing"))) {
+        try (var staging = Files.list(tempDirectory.resolve("staging"))) {
             assertTrue(staging.findAny().isEmpty());
-            assertTrue(processing.findAny().isEmpty());
         }
+    }
+
+    @Test
+    void rejectsUploadWhenChallengeAlreadyHasDataBeforeStagingFiles()
+        throws Exception {
+        FileStorageService storageService =
+            new FileStorageService(tempDirectory.toString());
+        UploadService service = new UploadService(
+            new FileValidationService(new DatasetRegistry()),
+            storageService,
+            new DatasetRegistry(),
+            antivirusScanner,
+            uploadQueueService
+        );
+        ApiException conflict = new ApiException(
+            HttpStatus.CONFLICT,
+            "Existing data was found for challenge 'MS_01'. Remove the "
+                + "challenge's existing uploads before uploading new data."
+        );
+        doThrow(conflict).when(uploadQueueService)
+            .assertChallengeHasNoExistingData("MS_01");
+
+        ApiException exception = org.junit.jupiter.api.Assertions.assertThrows(
+            ApiException.class,
+            () -> service.upload(
+                "MS_01",
+                List.of(vendorCsv()),
+                List.of("vendor")
+            )
+        );
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatus());
+        verify(antivirusScanner, never()).scan(anyList());
+        verify(uploadQueueService, never()).enqueue(
+            any(UUID.class),
+            org.mockito.ArgumentMatchers.eq("MS_01"),
+            anyList()
+        );
+        assertFalse(Files.exists(tempDirectory.resolve("staging")));
     }
 
     @Test
@@ -129,7 +168,7 @@ class UploadServiceTest {
             antivirusScanner,
             uploadQueueService
         );
-        when(antivirusScanner.scan(any(Path.class)))
+        when(antivirusScanner.scan(anyList()))
             .thenReturn(AntivirusScanner.ScanResult.ERROR);
 
         ApiException exception = org.junit.jupiter.api.Assertions.assertThrows(

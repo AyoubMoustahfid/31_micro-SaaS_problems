@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 
 const challenges = [
     { path: '/challenge-01', active: true },
-    { path: '/challenge-02', active: false },
+    { path: '/challenge-02', active: true },
     { path: '/challenge-03', active: false },
     { path: '/challenge-04', active: false },
     { path: '/challenge-05', active: false },

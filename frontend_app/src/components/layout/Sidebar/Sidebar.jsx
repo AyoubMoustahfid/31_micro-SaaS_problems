@@ -28,6 +28,15 @@ const navItems = [
           </svg>
         ),
       },
+      {
+        label: 'Procurement Compliance Scanner',
+        path: '/challenge-02',
+        icon: (
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.75} stroke="currentColor" className="size-6">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75m6.023 2.598A11.956 11.956 0 0 1 12 21.75c-2.27 0-4.383-.63-6.188-1.727A11.96 11.96 0 0 1 2.977 12.35 11.957 11.957 0 0 1 12 2.25c4.243 0 7.967 2.21 10.1 5.547a11.97 11.97 0 0 1-1.077 4.551Z" />
+          </svg>
+        ),
+      },
     ],
   },
 ];
