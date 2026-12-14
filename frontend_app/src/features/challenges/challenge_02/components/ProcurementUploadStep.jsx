@@ -5,7 +5,6 @@ import {
     FileSpreadsheet,
     Info,
     LoaderCircle,
-    RefreshCw,
     UploadCloud,
     X,
 } from "lucide-react";
@@ -19,7 +18,6 @@ export default function ProcurementUploadStep({
     uploading,
     uploadedRequired,
     canContinue,
-    onLoadDemo,
     onFileSelect,
     onRemoveFile,
     onContinue,
@@ -38,29 +36,6 @@ export default function ProcurementUploadStep({
                         Upload transaction records and procurement policies to start a compliance scan.
                     </p>
                 </div>
-            </div>
-
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-                <div className="flex items-start gap-3">
-                    <span className="rounded-lg bg-primary-light p-2 text-primary dark:bg-primary/20 dark:text-primary-light">
-                        <FileSpreadsheet size={20} />
-                    </span>
-                    <div>
-                        <p className="text-sm font-semibold">Want to explore the workflow?</p>
-                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                            Populate the CSV datasets with sample procurement data.
-                        </p>
-                    </div>
-                </div>
-                <button
-                    type="button"
-                    onClick={onLoadDemo}
-                    disabled={uploading}
-                    className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"
-                >
-                    <RefreshCw size={14} />
-                    Load demo data
-                </button>
             </div>
 
             <div className="space-y-3">

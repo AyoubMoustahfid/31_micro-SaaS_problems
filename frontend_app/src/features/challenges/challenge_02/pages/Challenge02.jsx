@@ -33,54 +33,6 @@ const waitForUploadProcessing = async (upload) => {
     }
 };
 
-const demoCSVData = {
-    purchaseOrders: `order_id,vendor_id,contract_id,requester_id,department,order_date,amount,currency,payment_status,order_status
-PO-1001,V-001,CON-001,EMP-010,IT,${currentYear}-01-15,12500,EUR,Unpaid,Approved
-PO-1002,V-002,CON-002,EMP-011,Finance,${currentYear}-01-18,8200,EUR,Unpaid,Approved
-PO-1003,V-003,CON-003,EMP-012,Operations,${currentYear}-01-20,4500,EUR,Paid,Approved
-PO-1004,V-004,CON-004,EMP-010,IT,${currentYear}-02-02,18700,EUR,Unpaid,Approved
-PO-1005,V-001,CON-001,EMP-013,Marketing,${currentYear}-02-05,3200,EUR,Paid,Approved
-PO-1006,V-005,CON-005,EMP-011,Finance,${currentYear}-02-10,9700,EUR,Unpaid,Pending
-PO-1007,V-002,CON-002,EMP-014,HR,${currentYear}-02-12,1500,EUR,Paid,Approved
-PO-1008,V-003,CON-003,EMP-010,IT,${currentYear}-02-15,22000,EUR,Unpaid,Approved`,
-    quotations: `quotation_id,order_id,vendor_id,quotation_date,quoted_amount,currency,quotation_status
-Q-001,PO-1001,V-001,${currentYear}-01-10,12500,EUR,Received
-Q-002,PO-1002,V-002,${currentYear}-01-12,8200,EUR,Received
-Q-003,PO-1002,V-003,${currentYear}-01-13,8100,EUR,Received
-Q-004,PO-1003,V-003,${currentYear}-01-15,4500,EUR,Received
-Q-005,PO-1004,V-004,${currentYear}-01-28,18700,EUR,Received
-Q-006,PO-1005,V-001,${currentYear}-02-01,3200,EUR,Received
-Q-007,PO-1005,V-005,${currentYear}-02-02,3100,EUR,Received
-Q-008,PO-1006,V-005,${currentYear}-02-05,9700,EUR,Received
-Q-009,PO-1007,V-002,${currentYear}-02-08,1500,EUR,Received
-Q-010,PO-1008,V-003,${currentYear}-02-12,22000,EUR,Received`,
-    approvals: `approval_id,order_id,approver_id,approval_level,approval_status,assigned_at,decision_at,comments
-A-001,PO-1001,EMP-001,1,Approved,${currentYear}-01-14T08:00:00Z,${currentYear}-01-14T10:00:00Z,Approved before order
-A-002,PO-1002,EMP-002,1,Approved,${currentYear}-01-19T10:00:00Z,${currentYear}-01-19T11:00:00Z,Approved after order
-A-003,PO-1003,EMP-003,1,Approved,${currentYear}-01-19T08:00:00Z,${currentYear}-01-19T09:00:00Z,Approved before order
-A-004,PO-1004,EMP-001,1,Approved,${currentYear}-02-01T08:00:00Z,${currentYear}-02-01T10:00:00Z,Approved before order
-A-005,PO-1005,EMP-004,1,Approved,${currentYear}-02-04T10:00:00Z,${currentYear}-02-04T12:00:00Z,Approved before order
-A-006,PO-1006,EMP-002,1,Pending,${currentYear}-02-11T14:00:00Z,,,`,
-    procurementPolicies: `policy_id,policy_version,policy_name,policy_type,department,min_amount,max_amount,required_quotation_count,required_approval_level,effective_from,effective_to,severity,is_active
-POL-001,2.1,Three quotations over 10000,QUOTATION_REQUIRED,ALL,10000,,3,,${currentYear}-01-01,${currentYear}-12-31,HIGH,true
-POL-002,1.4,Manager approval over 5000,APPROVAL_BEFORE_ORDER,ALL,5000,,,1,${currentYear}-01-01,${currentYear}-12-31,MEDIUM,true
-POL-003,2.0,Two quotations from 3000 to 9999,QUOTATION_REQUIRED,ALL,3000,9999,2,,${currentYear}-01-01,${currentYear}-12-31,LOW,true`,
-    vendors: `vendor_id,vendor_name,country,vendor_category,is_active
-V-001,Tech Solutions Ltd,Germany,Technology,true
-V-002,Global Services,France,Services,true
-V-003,Office Supplies Co,Morocco,Office supplies,true
-V-004,Digital Systems,Spain,Technology,true
-V-005,Business Partners,Netherlands,Services,true`,
-    contracts: `contract_id,vendor_id,contract_name,contract_start_date,contract_end_date,contract_value,currency,contract_status
-CON-001,V-001,Technology services,${currentYear}-01-01,${currentYear}-12-31,50000,EUR,Active
-CON-002,V-002,Finance support,${currentYear}-01-01,${currentYear}-12-31,30000,EUR,Active
-CON-003,V-003,Office supplies,${currentYear}-01-01,${currentYear}-12-31,15000,EUR,Active
-CON-004,V-004,Digital systems,${currentYear}-01-01,${currentYear}-12-31,75000,EUR,Active
-CON-005,V-005,Business services,${currentYear}-01-01,${currentYear}-12-31,40000,EUR,Active`,
-    policyExceptions: `exception_id,order_id,policy_id,policy_version,requested_by,approved_by,exception_reason,requested_at,approved_at,exception_status,valid_until
-EX-001,PO-1001,POL-001,2.1,EMP-010,EMP-001,Approved single-source procurement,${currentYear}-01-14T08:00:00Z,${currentYear}-01-14T09:00:00Z,Approved,${currentYear}-01-31`,
-};
-
 const fileDefinitions = [
     {
         key: "purchaseOrders",
@@ -308,16 +260,6 @@ export default function Challenge02() {
     const uploadedRequired = requiredFiles.filter((item) => state.files[item.key]).length;
     const canContinue = uploadedRequired === requiredFiles.length;
 
-    function loadDemoData() {
-        fileDefinitions.forEach((definition) => {
-            const file = new File([demoCSVData[definition.key]], definition.filename, {
-                type: "text/csv",
-                lastModified: Date.now(),
-            });
-            dispatch({ type: "SET_FILE", key: definition.key, file });
-        });
-    }
-
     function handleFile(key, file) {
         setUploadError("");
         if (!file.name.toLowerCase().endsWith(".csv")) {
@@ -514,7 +456,6 @@ export default function Challenge02() {
                         uploading={uploading}
                         uploadedRequired={uploadedRequired}
                         canContinue={canContinue}
-                        onLoadDemo={loadDemoData}
                         onFileSelect={handleFile}
                         onRemoveFile={(key) => dispatch({ type: "REMOVE_FILE", key })}
                         onContinue={validateAllFiles}
