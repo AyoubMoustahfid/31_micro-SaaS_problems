@@ -24,7 +24,7 @@ spring:
       max-request-size: 60MB
 
   flyway:
-    enabled: true
+    enabled: false
     schemas: platform
     default-schema: platform
     create-schemas: true

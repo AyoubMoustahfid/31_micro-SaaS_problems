@@ -1,3 +1,4 @@
+-- Merged from B3__challenge_schema.sql
 CREATE SCHEMA IF NOT EXISTS platform;
 CREATE SCHEMA IF NOT EXISTS challenge_01;
 CREATE SCHEMA IF NOT EXISTS challenge_02;
@@ -325,3 +326,71 @@ CREATE INDEX idx_challenge_02_exceptions_order
     ON challenge_02.policy_exceptions(order_id);
 CREATE INDEX idx_challenge_02_exceptions_policy
     ON challenge_02.policy_exceptions(policy_id, policy_version);
+
+-- Merged from B4__challenge_schema_compatibility.sql
+ALTER TABLE challenge_02.approvals
+    ADD COLUMN IF NOT EXISTS approver_id VARCHAR(100);
+
+UPDATE challenge_02.approvals
+SET approver_id = 'UNKNOWN'
+WHERE approver_id IS NULL;
+
+ALTER TABLE challenge_02.approvals
+    ALTER COLUMN approver_id SET NOT NULL;
+
+ALTER TABLE challenge_02.procurement_policies
+    DROP CONSTRAINT IF EXISTS ck_challenge_02_policy_type;
+
+ALTER TABLE challenge_02.procurement_policies
+    ADD CONSTRAINT ck_challenge_02_policy_type
+    CHECK (
+        policy_type IN (
+            'QUOTATION_REQUIRED',
+            'APPROVAL_REQUIRED',
+            'APPROVAL_BEFORE_ORDER',
+            'DEPARTMENT_SPENDING_LIMIT'
+        )
+    );
+
+-- Merged from B5__department_spending_policy_constraint.sql
+ALTER TABLE challenge_02.procurement_policies
+    DROP CONSTRAINT IF EXISTS ck_challenge_02_policy_required_value;
+
+ALTER TABLE challenge_02.procurement_policies
+    ADD CONSTRAINT ck_challenge_02_policy_required_value
+    CHECK (
+        (
+            policy_type = 'QUOTATION_REQUIRED'
+            AND required_quotation_count IS NOT NULL
+        )
+        OR (
+            policy_type IN ('APPROVAL_REQUIRED', 'APPROVAL_BEFORE_ORDER')
+            AND required_approval_level IS NOT NULL
+        )
+        OR (
+            policy_type = 'DEPARTMENT_SPENDING_LIMIT'
+            AND max_amount IS NOT NULL
+        )
+    );
+
+-- Merged from B6__challenge_02_contract_name.sql
+ALTER TABLE challenge_02.contracts
+    ADD COLUMN IF NOT EXISTS contract_name VARCHAR(255);
+
+-- Merged from B7__allow_unbounded_department_spending_policy.sql
+ALTER TABLE challenge_02.procurement_policies
+    DROP CONSTRAINT IF EXISTS ck_challenge_02_policy_required_value;
+
+ALTER TABLE challenge_02.procurement_policies
+    ADD CONSTRAINT ck_challenge_02_policy_required_value
+    CHECK (
+        (
+            policy_type = 'QUOTATION_REQUIRED'
+            AND required_quotation_count IS NOT NULL
+        )
+        OR (
+            policy_type IN ('APPROVAL_REQUIRED', 'APPROVAL_BEFORE_ORDER')
+            AND required_approval_level IS NOT NULL
+        )
+        OR policy_type = 'DEPARTMENT_SPENDING_LIMIT'
+    );
