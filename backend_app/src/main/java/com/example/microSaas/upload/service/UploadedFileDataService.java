@@ -87,12 +87,9 @@ public class UploadedFileDataService {
             file.getDatasetName()
         );
         String table = definition.schemaName() + "." + definition.tableName();
-        String selectSql = "invoice".equals(definition.datasetType())
-            ? "SELECT invoice_data::text FROM " + table
-                + " WHERE uploaded_file_id = ? ORDER BY row_number"
-            : "SELECT (to_jsonb(dataset_row) - 'uploaded_file_id' "
-                + "- 'row_number')::text FROM " + table
-                + " dataset_row WHERE uploaded_file_id = ? ORDER BY row_number";
+        String selectSql = "SELECT (to_jsonb(dataset_row) - 'uploaded_file_id' "
+            + "- 'row_number')::text FROM " + table
+            + " dataset_row WHERE uploaded_file_id = ? ORDER BY row_number";
         List<JsonNode> rows = jdbcTemplate.query(
             selectSql,
             this::mapRow,

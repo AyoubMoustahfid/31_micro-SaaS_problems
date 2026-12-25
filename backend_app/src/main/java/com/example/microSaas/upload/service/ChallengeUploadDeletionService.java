@@ -118,11 +118,13 @@ public class ChallengeUploadDeletionService {
     private int datasetDeletePriority(String datasetType) {
         return switch (datasetType) {
             case "policy_exceptions" -> 0;
-            case "quotation", "approval" -> 1;
+            case "purchase_order_event" -> 0;
+            case "quotation", "approval", "invoice" -> 1;
             case "purchase_order" -> 2;
             case "procurement_policies" -> 3;
             case "contract" -> 4;
-            case "vendor" -> 5;
+            case "department_budget" -> 4;
+            case "vendor", "department" -> 5;
             default -> 6;
         };
     }

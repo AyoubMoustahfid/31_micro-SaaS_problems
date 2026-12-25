@@ -2,6 +2,7 @@
 CREATE SCHEMA IF NOT EXISTS platform;
 CREATE SCHEMA IF NOT EXISTS challenge_01;
 CREATE SCHEMA IF NOT EXISTS challenge_02;
+CREATE SCHEMA IF NOT EXISTS challenge_03;
 
 CREATE TABLE platform.upload_batches (
     id UUID PRIMARY KEY,
@@ -394,3 +395,105 @@ ALTER TABLE challenge_02.procurement_policies
         )
         OR policy_type = 'DEPARTMENT_SPENDING_LIMIT'
     );
+
+
+-- =================================
+-- CHALLENGE 03: CONFIGURATION
+-- =================================
+
+CREATE TABLE challenge_03.departments (
+    department_id VARCHAR(100) PRIMARY KEY,
+    department_name VARCHAR(255) NOT NULL,
+    department_code VARCHAR(50) NOT NULL UNIQUE,
+    cost_center VARCHAR(100),
+    manager_id VARCHAR(100),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    uploaded_file_id UUID NOT NULL
+        REFERENCES platform.uploaded_files(id) ON DELETE CASCADE,
+    row_number BIGINT NOT NULL
+);
+
+CREATE TABLE challenge_03.department_budgets (
+    budget_id VARCHAR(100) PRIMARY KEY,
+    department_id VARCHAR(100) NOT NULL
+        REFERENCES challenge_03.departments(department_id),
+    budget_period VARCHAR(30) NOT NULL,
+    period_start DATE NOT NULL,
+    period_end DATE NOT NULL,
+    approved_budget NUMERIC(19, 2) NOT NULL,
+    currency VARCHAR(10) NOT NULL,
+    version INTEGER NOT NULL,
+    approved_at TIMESTAMPTZ NOT NULL,
+    status VARCHAR(30) NOT NULL,
+    uploaded_file_id UUID NOT NULL
+        REFERENCES platform.uploaded_files(id) ON DELETE CASCADE,
+    row_number BIGINT NOT NULL,
+    UNIQUE (department_id, budget_period, version)
+);
+
+CREATE TABLE challenge_03.purchase_orders (
+    purchase_order_id VARCHAR(100) PRIMARY KEY,
+    department_id VARCHAR(100) NOT NULL
+        REFERENCES challenge_03.departments(department_id),
+    vendor_id VARCHAR(100),
+    order_date DATE NOT NULL,
+    expected_delivery_date DATE,
+    budget_period VARCHAR(30) NOT NULL,
+    order_amount NUMERIC(19, 2) NOT NULL,
+    currency VARCHAR(10) NOT NULL,
+    status VARCHAR(30) NOT NULL,
+    approved_at TIMESTAMPTZ,
+    uploaded_file_id UUID NOT NULL
+        REFERENCES platform.uploaded_files(id) ON DELETE CASCADE,
+    row_number BIGINT NOT NULL,
+    CONSTRAINT ck_challenge_03_po_status CHECK (
+        status IN (
+            'DRAFT', 'PENDING_APPROVAL', 'APPROVED',
+            'PARTIALLY_INVOICED', 'FULLY_INVOICED', 'CANCELLED'
+        )
+    )
+);
+
+CREATE TABLE challenge_03.invoices (
+    invoice_id VARCHAR(100) PRIMARY KEY,
+    purchase_order_id VARCHAR(100) NOT NULL
+        REFERENCES challenge_03.purchase_orders(purchase_order_id),
+    vendor_id VARCHAR(100),
+    invoice_date DATE NOT NULL,
+    invoice_amount NUMERIC(19, 2) NOT NULL,
+    currency VARCHAR(10) NOT NULL,
+    payment_status VARCHAR(30) NOT NULL,
+    payment_date DATE,
+    uploaded_file_id UUID NOT NULL
+        REFERENCES platform.uploaded_files(id) ON DELETE CASCADE,
+    row_number BIGINT NOT NULL,
+    CONSTRAINT ck_challenge_03_invoice_payment_status CHECK (
+        payment_status IN ('UNPAID', 'PARTIALLY_PAID', 'PAID', 'VOID')
+    )
+);
+
+CREATE TABLE challenge_03.purchase_order_events (
+    event_id VARCHAR(100) PRIMARY KEY,
+    purchase_order_id VARCHAR(100) NOT NULL
+        REFERENCES challenge_03.purchase_orders(purchase_order_id),
+    event_type VARCHAR(30) NOT NULL,
+    previous_amount NUMERIC(19, 2),
+    new_amount NUMERIC(19, 2),
+    event_timestamp TIMESTAMPTZ NOT NULL,
+    reason TEXT,
+    uploaded_file_id UUID NOT NULL
+        REFERENCES platform.uploaded_files(id) ON DELETE CASCADE,
+    row_number BIGINT NOT NULL,
+    CONSTRAINT ck_challenge_03_po_event_type CHECK (
+        event_type IN ('AMOUNT_INCREASED', 'AMOUNT_DECREASED', 'CANCELLED')
+    )
+);
+
+CREATE INDEX idx_challenge_03_budgets_lookup
+    ON challenge_03.department_budgets(department_id, budget_period, approved_at, version);
+CREATE INDEX idx_challenge_03_orders_lookup
+    ON challenge_03.purchase_orders(department_id, budget_period, order_date);
+CREATE INDEX idx_challenge_03_invoices_order
+    ON challenge_03.invoices(purchase_order_id, invoice_date);
+CREATE INDEX idx_challenge_03_events_order
+    ON challenge_03.purchase_order_events(purchase_order_id, event_timestamp);

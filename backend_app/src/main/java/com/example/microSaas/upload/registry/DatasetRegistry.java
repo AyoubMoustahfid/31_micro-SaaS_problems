@@ -129,6 +129,74 @@ public class DatasetRegistry {
                     "exception_status",
                     "valid_until"
                 )
+            ),
+            "MS_03", Map.of(
+                "department", dataset(
+                    "department",
+                    "challenge_03",
+                    "departments",
+                    "department_id",
+                    "department_name",
+                    "department_code",
+                    "cost_center",
+                    "manager_id",
+                    "is_active"
+                ),
+                "department_budget", dataset(
+                    "department_budget",
+                    "challenge_03",
+                    "department_budgets",
+                    "budget_id",
+                    "department_id",
+                    "budget_period",
+                    "period_start",
+                    "period_end",
+                    "approved_budget",
+                    "currency",
+                    "version",
+                    "approved_at",
+                    "status"
+                ),
+                "purchase_order", dataset(
+                    "purchase_order",
+                    "challenge_03",
+                    "purchase_orders",
+                    "purchase_order_id",
+                    "department_id",
+                    "vendor_id",
+                    "order_date",
+                    "expected_delivery_date",
+                    "budget_period",
+                    "order_amount",
+                    "currency",
+                    "status",
+                    "approved_at"
+                ),
+                "invoice", dataset(
+                    "invoice",
+                    "challenge_03",
+                    "invoices",
+                    "invoice_id",
+                    "purchase_order_id",
+                    "vendor_id",
+                    "invoice_date",
+                    "invoice_amount",
+                    "currency",
+                    "payment_status",
+                    "payment_date"
+                ),
+                "purchase_order_event", dataset(
+                    "purchase_order_event",
+                    "challenge_03",
+                    "purchase_order_events",
+                    "event_id",
+                    "purchase_order_id",
+                    "event_type",
+                    "previous_amount",
+                    "new_amount",
+                    "event_timestamp",
+                    "reason"
+                )
             )
         );
 

@@ -11,6 +11,9 @@ const pageMeta = {
   },
   '/challenge-02': {
     crumbs: ['Challenges', 'Challenge 02']
+  },
+  '/challenge-03': {
+    crumbs: ['Challenges', 'Challenge 03']
   }
 };
 

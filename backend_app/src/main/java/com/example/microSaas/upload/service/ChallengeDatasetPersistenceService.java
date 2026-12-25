@@ -91,7 +91,7 @@ public class ChallengeDatasetPersistenceService {
         """;
     private static final String INVOICE_INSERT_SQL = """
         INSERT INTO challenge_02.invoices (
-            invoice_number, vendor_reference, invoice_data, amount, currency,
+            invoice_number, vendor_reference, invoice_date, amount, currency,
             uploaded_file_id, row_number
         ) VALUES (?, ?, CAST(? AS jsonb), CAST(? AS numeric), ?, ?, ?)
         """;
@@ -150,6 +150,46 @@ public class ChallengeDatasetPersistenceService {
             exception_status, valid_until, uploaded_file_id, row_number
         ) VALUES (?, ?, ?, ?, ?, ?, ?, NULLIF(?, '')::timestamptz,
                   NULLIF(?, '')::timestamptz, ?, NULLIF(?, '')::date, ?, ?)
+        """;
+    private static final String CHALLENGE_03_DEPARTMENT_INSERT_SQL = """
+        INSERT INTO challenge_03.departments (
+            department_id, department_name, department_code, cost_center,
+            manager_id, is_active, uploaded_file_id, row_number
+        ) VALUES (?, ?, ?, NULLIF(?, ''), NULLIF(?, ''),
+                  COALESCE(NULLIF(?, '')::boolean, TRUE), ?, ?)
+        """;
+    private static final String CHALLENGE_03_BUDGET_INSERT_SQL = """
+        INSERT INTO challenge_03.department_budgets (
+            budget_id, department_id, budget_period, period_start, period_end,
+            approved_budget, currency, version, approved_at, status,
+            uploaded_file_id, row_number
+        ) VALUES (?, ?, ?, CAST(? AS date), CAST(? AS date),
+                  CAST(? AS numeric), ?, CAST(? AS integer),
+                  CAST(? AS timestamptz), ?, ?, ?)
+        """;
+    private static final String CHALLENGE_03_PURCHASE_ORDER_INSERT_SQL = """
+        INSERT INTO challenge_03.purchase_orders (
+            purchase_order_id, department_id, vendor_id, order_date,
+            expected_delivery_date, budget_period, order_amount, currency,
+            status, approved_at, uploaded_file_id, row_number
+        ) VALUES (?, ?, NULLIF(?, ''), CAST(? AS date),
+                  NULLIF(?, '')::date, ?, CAST(? AS numeric), ?, ?,
+                  NULLIF(?, '')::timestamptz, ?, ?)
+        """;
+    private static final String CHALLENGE_03_INVOICE_INSERT_SQL = """
+        INSERT INTO challenge_03.invoices (
+            invoice_id, purchase_order_id, vendor_id, invoice_date,
+            invoice_amount, currency, payment_status, payment_date,
+            uploaded_file_id, row_number
+        ) VALUES (?, ?, NULLIF(?, ''), CAST(? AS date),
+                  CAST(? AS numeric), ?, ?, NULLIF(?, '')::date, ?, ?)
+        """;
+    private static final String CHALLENGE_03_EVENT_INSERT_SQL = """
+        INSERT INTO challenge_03.purchase_order_events (
+            event_id, purchase_order_id, event_type, previous_amount,
+            new_amount, event_timestamp, reason, uploaded_file_id, row_number
+        ) VALUES (?, ?, ?, NULLIF(?, '')::numeric, NULLIF(?, '')::numeric,
+                  CAST(? AS timestamptz), NULLIF(?, ''), ?, ?)
         """;
 
     private final JdbcTemplate jdbcTemplate;
@@ -313,6 +353,19 @@ public class ChallengeDatasetPersistenceService {
                 );
             };
         }
+        if ("challenge_03".equals(definition.schemaName())) {
+            return switch (definition.datasetType()) {
+                case "department" -> CHALLENGE_03_DEPARTMENT_INSERT_SQL;
+                case "department_budget" -> CHALLENGE_03_BUDGET_INSERT_SQL;
+                case "purchase_order" ->
+                    CHALLENGE_03_PURCHASE_ORDER_INSERT_SQL;
+                case "invoice" -> CHALLENGE_03_INVOICE_INSERT_SQL;
+                case "purchase_order_event" -> CHALLENGE_03_EVENT_INSERT_SQL;
+                default -> throw new IllegalArgumentException(
+                    "Unsupported Challenge 03 dataset: " + definition.datasetType()
+                );
+            };
+        }
         return switch (definition.datasetType()) {
             case "vendor" -> VENDOR_INSERT_SQL;
             case "contract" -> CONTRACT_INSERT_SQL;
@@ -332,6 +385,14 @@ public class ChallengeDatasetPersistenceService {
         Map<String, String> row = pendingRow.values();
         if ("challenge_02".equals(definition.schemaName())) {
             return challenge02Parameters(
+                definition.datasetType(),
+                uploadedFileId,
+                pendingRow,
+                row
+            );
+        }
+        if ("challenge_03".equals(definition.schemaName())) {
+            return challenge03Parameters(
                 definition.datasetType(),
                 uploadedFileId,
                 pendingRow,
@@ -515,6 +576,80 @@ public class ChallengeDatasetPersistenceService {
         };
     }
 
+    private Object[] challenge03Parameters(
+        String datasetType,
+        UUID uploadedFileId,
+        PendingRow pendingRow,
+        Map<String, String> row
+    ) {
+        return switch (datasetType) {
+            case "department" -> new Object[] {
+                row.get("department_id"),
+                row.get("department_name"),
+                row.get("department_code"),
+                row.get("cost_center"),
+                row.get("manager_id"),
+                row.get("is_active"),
+                uploadedFileId,
+                pendingRow.recordNumber()
+            };
+            case "department_budget" -> new Object[] {
+                row.get("budget_id"),
+                row.get("department_id"),
+                row.get("budget_period"),
+                row.get("period_start"),
+                row.get("period_end"),
+                row.get("approved_budget"),
+                row.get("currency"),
+                row.get("version"),
+                row.get("approved_at"),
+                row.get("status"),
+                uploadedFileId,
+                pendingRow.recordNumber()
+            };
+            case "purchase_order" -> new Object[] {
+                row.get("purchase_order_id"),
+                row.get("department_id"),
+                row.get("vendor_id"),
+                row.get("order_date"),
+                row.get("expected_delivery_date"),
+                row.get("budget_period"),
+                row.get("order_amount"),
+                row.get("currency"),
+                row.get("status"),
+                row.get("approved_at"),
+                uploadedFileId,
+                pendingRow.recordNumber()
+            };
+            case "invoice" -> new Object[] {
+                row.get("invoice_id"),
+                row.get("purchase_order_id"),
+                row.get("vendor_id"),
+                row.get("invoice_date"),
+                row.get("invoice_amount"),
+                row.get("currency"),
+                row.get("payment_status"),
+                row.get("payment_date"),
+                uploadedFileId,
+                pendingRow.recordNumber()
+            };
+            case "purchase_order_event" -> new Object[] {
+                row.get("event_id"),
+                row.get("purchase_order_id"),
+                row.get("event_type"),
+                row.get("previous_amount"),
+                row.get("new_amount"),
+                row.get("event_timestamp"),
+                row.get("reason"),
+                uploadedFileId,
+                pendingRow.recordNumber()
+            };
+            default -> throw new IllegalArgumentException(
+                "Unsupported Challenge 03 dataset type: " + datasetType
+            );
+        };
+    }
+
     private String toJson(Map<String, String> row) {
         try {
             return objectMapper.writeValueAsString(row);
@@ -532,6 +667,10 @@ public class ChallengeDatasetPersistenceService {
         long recordNumber
     ) {
         String datasetType = definition.datasetType();
+        if ("challenge_03".equals(definition.schemaName())) {
+            validateChallenge03Row(datasetType, row, recordNumber);
+            return;
+        }
         if ("challenge_02".equals(definition.schemaName())) {
             validateChallenge02Row(datasetType, row, recordNumber);
             return;
@@ -568,13 +707,81 @@ public class ChallengeDatasetPersistenceService {
             case "invoice" -> {
                 requireValue(row, "invoice_number", recordNumber);
                 requireValue(row, "vendor_reference", recordNumber);
-                requireValue(row, "invoice_data", recordNumber);
+                requireValue(row, "invoice_date", recordNumber);
                 requireValue(row, "amount", recordNumber);
                 requireValue(row, "currency", recordNumber);
                 validateDecimal(row, "amount", recordNumber);
             }
             default -> throw new IllegalArgumentException(
                 "Unsupported dataset type: " + datasetType
+            );
+        }
+    }
+
+    private void validateChallenge03Row(
+        String datasetType,
+        Map<String, String> row,
+        long recordNumber
+    ) {
+        switch (datasetType) {
+            case "department" -> {
+                requireValue(row, "department_id", recordNumber);
+                requireValue(row, "department_name", recordNumber);
+                requireValue(row, "department_code", recordNumber);
+                validateBoolean(row, "is_active", recordNumber);
+            }
+            case "department_budget" -> {
+                requireValue(row, "budget_id", recordNumber);
+                requireValue(row, "department_id", recordNumber);
+                requireValue(row, "budget_period", recordNumber);
+                requireValue(row, "period_start", recordNumber);
+                requireValue(row, "period_end", recordNumber);
+                requireValue(row, "approved_budget", recordNumber);
+                requireValue(row, "currency", recordNumber);
+                requireValue(row, "version", recordNumber);
+                requireValue(row, "approved_at", recordNumber);
+                requireValue(row, "status", recordNumber);
+                validateDate(row, "period_start", recordNumber);
+                validateDate(row, "period_end", recordNumber);
+                validateDecimal(row, "approved_budget", recordNumber);
+                validateInteger(row, "version", recordNumber);
+                validateTimestamp(row, "approved_at", recordNumber);
+            }
+            case "purchase_order" -> {
+                requireValue(row, "purchase_order_id", recordNumber);
+                requireValue(row, "department_id", recordNumber);
+                requireValue(row, "order_date", recordNumber);
+                requireValue(row, "budget_period", recordNumber);
+                requireValue(row, "order_amount", recordNumber);
+                requireValue(row, "currency", recordNumber);
+                requireValue(row, "status", recordNumber);
+                validateDate(row, "order_date", recordNumber);
+                validateDate(row, "expected_delivery_date", recordNumber);
+                validateDecimal(row, "order_amount", recordNumber);
+                validateTimestamp(row, "approved_at", recordNumber);
+            }
+            case "invoice" -> {
+                requireValue(row, "invoice_id", recordNumber);
+                requireValue(row, "purchase_order_id", recordNumber);
+                requireValue(row, "invoice_date", recordNumber);
+                requireValue(row, "invoice_amount", recordNumber);
+                requireValue(row, "currency", recordNumber);
+                requireValue(row, "payment_status", recordNumber);
+                validateDate(row, "invoice_date", recordNumber);
+                validateDecimal(row, "invoice_amount", recordNumber);
+                validateDate(row, "payment_date", recordNumber);
+            }
+            case "purchase_order_event" -> {
+                requireValue(row, "event_id", recordNumber);
+                requireValue(row, "purchase_order_id", recordNumber);
+                requireValue(row, "event_type", recordNumber);
+                requireValue(row, "event_timestamp", recordNumber);
+                validateDecimal(row, "previous_amount", recordNumber);
+                validateDecimal(row, "new_amount", recordNumber);
+                validateTimestamp(row, "event_timestamp", recordNumber);
+            }
+            default -> throw new IllegalArgumentException(
+                "Unsupported Challenge 03 dataset type: " + datasetType
             );
         }
     }
@@ -808,15 +1015,19 @@ public class ChallengeDatasetPersistenceService {
     }
 
     private String parseTimestamp(String value) {
+        String isoValue = value.contains(" ")
+            && !value.contains("T")
+                ? value.replace(' ', 'T')
+                : value;
         try {
             return OffsetDateTime.parse(
-                value,
+                isoValue,
                 DateTimeFormatter.ISO_DATE_TIME
             ).toInstant().toString();
         } catch (DateTimeParseException ignored) {
             try {
                 return LocalDateTime.parse(
-                    value,
+                    isoValue,
                     DateTimeFormatter.ISO_LOCAL_DATE_TIME
                 ).toInstant(ZoneOffset.UTC).toString();
             } catch (DateTimeParseException ignoredLocalDateTime) {

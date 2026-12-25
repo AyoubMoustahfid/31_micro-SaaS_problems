@@ -62,12 +62,15 @@ public class UploadJobWorker {
 
     private int datasetPriority(String datasetName) {
         return switch (datasetName) {
+            case "department" -> 0;
+            case "department_budget" -> 1;
             case "vendor" -> 0;
             case "contract" -> 1;
             case "purchase_order" -> 2;
             case "procurement_policies" -> 3;
             case "quotation", "approval" -> 4;
             case "policy_exceptions" -> 5;
+            case "invoice", "purchase_order_event" -> 6;
             default -> 6;
         };
     }
